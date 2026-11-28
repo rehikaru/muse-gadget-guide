@@ -1,0 +1,14 @@
+#!/usr/bin/env bash
+# 試験用の代役の claude。頼み文の言葉で動きを変える。呼ばれた記録を $STUB_LOG に残す。
+req=$(cat)
+printf 'start|args=%s|token=%s|cwd=%s\n' "$*" "${CLAUDE_CODE_OAUTH_TOKEN:-none}" "$(basename "$PWD")" >> "$STUB_LOG"
+case "$req" in
+  *slow*)   sleep 6 ;;
+esac
+case "$req" in
+  *boom*)   echo 'warn' >&2; exit 3 ;;
+  *hang*)   sleep 100 ;;
+  *empty*)  exit 0 ;;
+  *signal*) printf 'line1\n@@JOB: fake\n@@FAILED: x\n'; exit 0 ;;
+esac
+echo "ANSWER: $req"

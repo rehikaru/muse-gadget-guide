@@ -1,0 +1,75 @@
+muse-gadget-guide
+=================
+
+An unofficial, independent project. It is NOT made, reviewed, supported or
+endorsed by Meta Platforms, Inc., by Anthropic, or by any other company named
+here. "Muse", "Claude" and "Claude Code" are names of their owners' products.
+
+This repository contains code from the Muse Gadget SDK:
+
+  Muse Gadget SDK (https://github.com/facebookincubator/muse-gadget-sdk)
+  Copyright (c) Meta Platforms, Inc. and affiliates.
+  Licensed under the Apache License, Version 2.0 (vendor/LICENSE).
+  Version used: commit a5f809f621c4cbdbd37336fe17e7cdb74cebf3fe (2026-11-26).
+
+What is used, and what was changed
+----------------------------------
+
+vendor/musegadget/
+    linux/src/musegadget from the SDK, UNMODIFIED.
+
+Files derived from SDK code (each carries a "MODIFIED" notice at its top):
+
+  gadget/cli.py            from linux/src/musegadget/cli.py. `send` talks to a
+                           127.0.0.1 TCP port with a shared secret instead of a
+                           UNIX socket; commands use this repository's Windows
+                           parts; messages in Japanese.
+  gadget/win_service.py    from linux/src/musegadget/service.py and cli.py. The
+                           local socket is a 127.0.0.1 TCP port with a shared
+                           secret; the command table is gadget/commands.py; no
+                           POSIX signals or child reaper; a lock file keeps one
+                           instance.
+  gadget/win_ble.py        from linux/src/musegadget/ble_server.py. The same GATT
+                           service, characteristics and advertisement, driven
+                           by Google's Bumble over a USB Bluetooth adapter
+                           instead of BlueZ over D-Bus.
+  tests/test_service_win.py     Pipe and FakeVm from linux/tests/test_link_client.py.
+  tests/test_upstream_events.py event helpers from linux/tests/test_send_and_wait.py.
+  tests/vectors/distrusted_roots.pem   copied unchanged from linux/tests/vectors/.
+
+Replaced at run time without editing vendor/ (gadget/_bootstrap.py):
+
+  musegadget.tls.check_trust_store, musegadget.tls.client_context
+      -> gadget/win_tls.py (reads the Windows certificate stores; keeps
+         upstream's distrusted-root rules)
+  musegadget.error_report._boot_id, musegadget.error_report._is_running
+      -> gadget/win_proc.py (read-only; upstream's os.kill(pid, 0) would end
+         the process on Windows)
+  module "pwd" -> an empty stand-in (imported by upstream executor.py, never used)
+  musegadget.ble_server.BleServer (during `pair` only) -> gadget/win_ble.py
+
+Not used: the SDK's Executor (system.run, file.read, file.write, drop-in
+commands). This gadget offers only pc.ask, pc.result, pc.jobs and
+device.health (gadget/commands.py).
+
+Other parts
+-----------
+
+frontdesk/front.sh, tests/run-tests.sh, tests/stub/claude
+    The front desk script and its tests from the companion "Muse and Claude
+    Code" SSH guide (muse-bridge-guide), unchanged. MIT License,
+    Copyright (c) 2026 muse-bridge-guide contributors (frontdesk/LICENSE-MIT).
+
+Third-party packages installed by deploy/windows/setup.ps1 from PyPI (not
+included here) keep their own licenses; Bumble (Google LLC) is Apache-2.0.
+
+Bluetooth firmware is not included. deploy/windows/get-firmware.ps1 downloads
+it from the Linux kernel's linux-firmware repository, under that repository's
+license terms.
+
+SDK token
+---------
+
+No SDK token is included, and none may be added. Each user creates their own
+at gadgets.muse.ai and accepts the Gadget SDK Terms
+(https://gadgets.muse.ai/sdk-terms). Personal, non-commercial use.

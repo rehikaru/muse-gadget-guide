@@ -1,0 +1,28 @@
+# Python environment and caches
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets: never publish these (SDK token, Claude Code token, pairing keys)
+sdk_token
+claude-token
+pairing.json
+identity.json
+local.json
+*.token
+.musegadget/
+
+# front.sh's request/answer records and worker files (if a frontdesk folder is placed here)
+frontdesk/jobs/
+frontdesk/serve.lock/
+frontdesk/serve.alive
+frontdesk/start-frontdesk.cmd
+
+# Bluetooth firmware is downloaded by deploy/windows/get-firmware.ps1, not redistributed
+ble-firmware/*.bin
+ble-firmware/*.download
+
+# Backups and logs
+*.bak-*
+*.log

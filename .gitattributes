@@ -1,0 +1,12 @@
+# bash scripts must keep LF line endings (front.sh refuses to run with CRLF)
+*.sh            text eol=lf
+tests/stub/*    text eol=lf
+frontdesk/*     text eol=lf
+# Windows scripts: CRLF
+*.ps1           text eol=crlf
+*.cmd           text eol=crlf
+*.py            text eol=lf
+*.md            text eol=lf
+*.lock          text eol=lf
+*.pem           text eol=lf
+*.bin           binary
