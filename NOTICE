@@ -33,6 +33,17 @@ Files derived from SDK code (each carries a "MODIFIED" notice at its top):
                            service, characteristics and advertisement, driven
                            by Google's Bumble over a USB Bluetooth adapter
                            instead of BlueZ over D-Bus.
+  gadget/mac_cli.py        from linux/src/musegadget/cli.py. macOS command line:
+                           `send` uses the service's UNIX socket in the state
+                           folder; run/pair/doctor use the macOS parts; messages
+                           in Japanese.
+  gadget/mac_service.py    from linux/src/musegadget/service.py. Upstream's
+                           Service itself, unchanged, with this repository's
+                           command table, model name and guide; the socket is
+                           in the owner-only state folder; a lock file keeps
+                           one instance.
+  gadget/mac_ble.py        no SDK code of its own: macOS checks and messages
+                           around gadget/win_ble.py's BumbleBleServer (above).
   tests/test_service_win.py     Pipe and FakeVm from linux/tests/test_link_client.py.
   tests/test_upstream_events.py event helpers from linux/tests/test_send_and_wait.py.
   tests/vectors/distrusted_roots.pem   copied unchanged from linux/tests/vectors/.
@@ -48,6 +59,15 @@ Replaced at run time without editing vendor/ (gadget/_bootstrap.py):
   module "pwd" -> an empty stand-in (imported by upstream executor.py, never used)
   musegadget.ble_server.BleServer (during `pair` only) -> gadget/win_ble.py
 
+Replaced at run time on macOS, without editing vendor/ (gadget/mac_patch.py):
+
+  musegadget.tls.check_trust_store, musegadget.tls.client_context
+      -> gadget/mac_tls.py (one checked CA file: SSL_CERT_FILE, Python's
+         OpenSSL default, or macOS's /etc/ssl/cert.pem; keeps upstream's
+         distrusted-root rules)
+  musegadget.error_report._boot_id -> gadget/mac_proc.py (kern.boottime)
+  musegadget.ble_server.BleServer (during `pair` only) -> gadget/win_ble.py
+
 Not used: the SDK's Executor (system.run, file.read, file.write, drop-in
 commands). This gadget offers only pc.ask, pc.result, pc.jobs and
 device.health (gadget/commands.py).
@@ -60,10 +80,16 @@ frontdesk/front.sh, tests/run-tests.sh, tests/stub/claude
     Code" SSH guide (muse-bridge-guide), unchanged. MIT License,
     Copyright (c) 2026 muse-bridge-guide contributors (frontdesk/LICENSE-MIT).
 
-Third-party packages installed by deploy/windows/setup.ps1 from PyPI (not
+gadget/mac_timeout.py and deploy/macos/bin/ (stand-ins for GNU timeout and
+sha256sum, which front.sh needs and macOS lacks) are this repository's own
+code, written for this project; no GNU coreutils code is used.
+
+Third-party packages installed by deploy/windows/setup.ps1 and
+deploy/macos/setup.sh from PyPI (not
 included here) keep their own licenses; Bumble (Google LLC) is Apache-2.0.
 
-Bluetooth firmware is not included. deploy/windows/get-firmware.ps1 downloads
+Bluetooth firmware is not included. deploy/windows/get-firmware.ps1 (and
+deploy/macos/get-firmware.sh) downloads
 it from the Linux kernel's linux-firmware repository, under that repository's
 license terms.
 

@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # front.sh — 受付スクリプト（Muse から届いた頼みを、PC 上の Claude Code に渡す）
 #
-# しくみ: SSH で届いた頼みは、jobs フォルダに「順番待ち」として置くだけ。
+# しくみ: 届いた頼み（SSH から、または Muse ガジェットの常駐から）は、jobs フォルダに「順番待ち」として置くだけ。
 #         実際に Claude Code を動かすのは、PC にサインインした画面で動き続ける「係」（--serve）。
-#         （Windows の SSH は、接続が切れると、その接続から起動した処理をまとめて止めるため）
+#         （呼んだ側の接続や処理が途中で切れても、Claude Code が巻き添えで止まらないように）
 #
 # 置き場所: <ホーム>/frontdesk/front.sh。Claude Code の作業フォルダは <ホーム>/work（frontdesk の外）。
 #           Claude Code が、この受付や自分の許可を書き換えられないように、わざと分けてある。
@@ -17,7 +17,7 @@
 #       … 頼みを受け付け、最大 20 秒待つ。終われば答えを、終わらなければ「@@JOB: <番号>」を返す
 #   front.sh <スレッド名> --result <番号>
 #       … あとから答えを取りに行く
-#   front.sh --gate                                    … SSH の鍵に付ける門番（手順書 3-6）。上の受付の形だけを通す
+#   front.sh --gate                                    … SSH の鍵の command= に付ける門番（SSH で使うときだけ）。上の受付の形だけを通す
 #
 # 返す合図の行（Muse はこれらの行だけ消して、残りをそのまま本人に届ける。残りが空なら何も届けない）:
 #   @@JOB: <番号>      まだ終わっていない。あとで --result で取りに来る
@@ -40,30 +40,48 @@ WAIT_SECS="${FRONT_WAIT_SECS:-20}"                         # その場で待つ�
 RUN_TIMEOUT="${FRONT_RUN_TIMEOUT:-600}"                    # 1 件に許す最長の秒数（超えたら打ち切る）
 KEEP_DAYS="${FRONT_KEEP_DAYS:-7}"                          # 頼みと答えを残す日数
 MAX_RUNNING="${FRONT_MAX_RUNNING:-3}"                      # 同時に動かす数（あふれた分は順番待ち）
+MAX_QUEUED="${FRONT_MAX_QUEUED:-20}"                       # 順番待ちと動いている頼みの合計の上限（超えたら断る）
 # Claude Code に許す道具。ここに無い操作は自動で断られる（dontAsk 方式）。コンマで区切る。
 # 既定: 作業フォルダ（work）の中だけを読む・探す・書く、と引数なしの date だけ。work の外は読めない・書けない。
 # 命令を足すときは、引数でファイルを読めないか確かめる（例: date -f <ファイル> は中身を出すので、Bash(date *) は許さない）。
 ALLOWED_TOOLS="${FRONT_ALLOWED_TOOLS:-Read(./**),Edit(./**),Bash(date)}"
-# work の中でも読ませない・書かせない物（Claude Code の設定 .claude・.env）。コンマで区切る。
-DENIED_TOOLS="${FRONT_DENIED_TOOLS:-Read(./.claude/**),Edit(./.claude/**),Read(**/.env),Edit(**/.env)}"
+# 読ませない・書かせない物。コンマで区切る。Edit は書き込み全部（Write も）に効く。
+#   work の中: Claude Code の設定（CLAUDE.md・CLAUDE.local.md・.mcp.json・.claude）と .env
+#   work の外: 受付（~/frontdesk）とガジェットの状態のフォルダー（~/.musegadget）。どちらもトークンが入っている
+DENIED_TOOLS="${FRONT_DENIED_TOOLS:-Read(./.claude/**),Edit(./.claude/**),Edit(./CLAUDE.md),Edit(./CLAUDE.local.md),Edit(./.mcp.json),Read(**/.env),Edit(**/.env),Read(~/.musegadget/**),Read(~/frontdesk/**)}"
 # 無人で長く動かすための、Claude Code のトークン（claude setup-token で作る。1 年使える）。手順書 3-2 の 6。
 # 置かなければ、ふだんのログインで動く。frontdesk の中なので、Claude Code からは読めない。
 TOKEN_FILE="$BASE/claude-token"
 
 err() { echo "@@ERROR"; echo "うまく受け付けられませんでした。$*"; exit 2; }
-valid_name() { [[ "$1" =~ ^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$ ]]; }   # 先頭は英数字（- で始めて別の指定に化けないように）
-for v in WAIT_SECS RUN_TIMEOUT KEEP_DAYS MAX_RUNNING; do
+# 名前（スレッド名・ID）: 小文字の英字・数字・- と _ だけ、64 文字まで。先頭は英数字（- で始めて別の指定に化けないように）。
+# 大文字は使わない（Windows は大文字と小文字を区別しないので、Main と main が同じフォルダになる）。
+# con・prn・aux・nul・com0〜9・lpt0〜9 も使わない（Windows では機械の名前で、フォルダにできない）。
+# ガジェットの gadget/commands.py の NAME_RE と同じ決まり。
+valid_name() {
+  [[ "$1" =~ ^[abcdefghijklmnopqrstuvwxyz0123456789][abcdefghijklmnopqrstuvwxyz0123456789_-]{0,63}$ ]] \
+    && ! [[ "$1" =~ ^(con|prn|aux|nul|com[0123456789]|lpt[0123456789])$ ]]
+}
+for v in WAIT_SECS RUN_TIMEOUT KEEP_DAYS MAX_RUNNING MAX_QUEUED; do
   [[ "${!v}" =~ ^[0-9]+$ ]] || err "設定 $v は数字だけにする（今: ${!v}）"
 done
 [ "$MAX_RUNNING" -ge 1 ] || err "設定 MAX_RUNNING は 1 以上にする"
 
-set_state() { printf '%s\n' "$2" > "$1/state.tmp" && mv -f "$1/state.tmp" "$1/state"; }   # 一気に切り替える
+set_state() {   # 一気に切り替える。ほかのプログラムが state を開いていて mv が断られたら、少し待って試し直す
+  local i
+  printf '%s\n' "$2" > "$1/state.tmp" || return 1
+  for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+    mv -f "$1/state.tmp" "$1/state" 2>/dev/null && return 0
+    sleep 0.1
+  done
+  mv -f "$1/state.tmp" "$1/state"   # 最後の 1 回は、断られた理由を係の窓に出す
+}
 get_state() { local s=""; [ -f "$1/state" ] && s="$(< "$1/state")"; printf '%s' "${s:-queued}"; }
 serve_alive() { [ -f "$ALIVE" ] && [ -n "$(find "$ALIVE" -mmin -1 2>/dev/null)" ]; }   # 1 分以内に印がある
 not_running_msg="PC の受付の係が動いていません。PC にサインインして、frontdesk の start-frontdesk をダブルクリックしてください（手順書 3-4）"
 
 # =====================================================================
-# 門番（SSH の鍵に command= で付ける。受付の 3 つの形だけを通す）
+# 門番（SSH で使うときだけ。SSH の鍵に command= で付ける。受付の 3 つの形だけを通す）
 # =====================================================================
 if [ "${1:-}" = "--gate" ]; then
   read -r -a W <<< "${SSH_ORIGINAL_COMMAND:-}"
@@ -164,10 +182,13 @@ if [ "${1:-}" = "--serve" ]; then
       esac
     done
     if [ -n "$next" ] && [ "$running" -lt "$MAX_RUNNING" ]; then
-      set_state "$next" "running"
-      echo "$(date '+%m/%d %H:%M:%S') 開始: ${next#"$JOBS"/}"
-      run_job "$next" &
-      continue                                      # 続けて次の順番待ちを見る
+      # 「動いている」に切り替えられたときだけ動かす（切り替えられないまま動かすと、同じ頼みを何度も動かすため）
+      if set_state "$next" "running"; then
+        echo "$(date '+%m/%d %H:%M:%S') 開始: ${next#"$JOBS"/}"
+        run_job "$next" &
+        continue                                    # 続けて次の順番待ちを見る
+      fi
+      echo "$(date '+%m/%d %H:%M:%S') 切り替えられませんでした（あとで試し直します）: ${next#"$JOBS"/}"
     fi
     sleep 1
   done
@@ -213,10 +234,10 @@ if [ "${1:-}" = "--check" ]; then
 fi
 
 # =====================================================================
-# 受付（Muse が SSH で呼ぶ）
+# 受付（SSH から、または Muse ガジェットの常駐から呼ばれる）
 # =====================================================================
 THREAD="${1:-}"
-valid_name "$THREAD" || err "使い方: front.sh <スレッド名> --quick [--id ID] < 頼み文 ／ front.sh <スレッド名> --result <番号>（スレッド名は英数字・ハイフン・アンダースコアだけ、64 文字まで）"
+valid_name "$THREAD" || err "使い方: front.sh <スレッド名> --quick [--id ID] < 頼み文 ／ front.sh <スレッド名> --result <番号>（スレッド名は小文字の英字・数字・ハイフン・アンダースコアだけ、64 文字まで。con・nul などは使えない）"
 TDIR="$JOBS/$THREAD"
 report() {   # $1 = ジョブのフォルダ, $2 = 番号, $3 = まだのときに添える文（空なら添えない）
   local st; st="$(get_state "$1")"
@@ -242,7 +263,7 @@ case "${2:-}" in
   --result)
     JOB="${3:-}"
     [ -n "$JOB" ] || err "--result の後ろに番号を付ける"
-    valid_name "$JOB" || err "番号は英数字・ハイフン・アンダースコアだけ"
+    valid_name "$JOB" || err "番号は小文字の英字・数字・ハイフン・アンダースコアだけ"
     [ -d "$TDIR/$JOB" ] || { echo "@@NOJOB: $JOB"; echo "番号 $JOB の頼みは見つかりません（7 日たって消えたか、番号の間違いです）"; exit 0; }
     report "$TDIR/$JOB" "$JOB" ""
     exit 0 ;;
@@ -253,7 +274,7 @@ esac
 JOB=""
 if [ "${3:-}" = "--id" ]; then
   JOB="${4:-}"
-  valid_name "$JOB" || err "--id は英数字・ハイフン・アンダースコアだけ（64 文字まで）"
+  valid_name "$JOB" || err "--id は小文字の英字・数字・ハイフン・アンダースコアだけ（64 文字まで。con・nul などは使えない）"
 elif [ -n "${3:-}" ]; then
   err "--quick の後ろに付けられるのは --id <ID> だけ"
 fi
@@ -264,15 +285,29 @@ trap 'rm -f "$REQ_FILE"' EXIT
 cat > "$REQ_FILE"
 [ -n "$(tr -d ' \r\n\t' < "$REQ_FILE")" ] || err "頼み文が空"
 
+old_done() {   # $1 = ジョブのフォルダ。終わってから 10 分たっているか
+  local st; st="$(get_state "$1")"
+  [ -d "$1" ] && [ -f "$1/state" ] && [ "$st" != queued ] && [ "$st" != running ] \
+    && [ -n "$(find "$1/state" -mmin +10 2>/dev/null)" ]
+}
+drop_old_job() {   # $1 = ジョブのフォルダ。終わって 10 分たった頼みだけを消す
+  # 先に別の名前へ移してから、移した物を確かめて消す。同じ文が同時に来て、
+  # もう片方がその場所に新しい頼みを置いていても、それを消さないように
+  local aside="${1%/*}/.old.${1##*/}.$$.$RANDOM"
+  old_done "$1" || return 0
+  mv "$1" "$aside" 2>/dev/null || return 0
+  if old_done "$aside"; then
+    rm -rf "$aside"
+  else
+    [ -e "$1" ] || mv "$aside" "$1" 2>/dev/null || :   # 新しい頼みだった: 元に戻す（戻せなくても消さない。Mac の mv でも動く書き方）
+  fi
+}
+
 if [ -z "$JOB" ]; then
   # --id が無いとき: 頼み文の指紋を番号にする
   JOB="h$(sha256sum "$REQ_FILE" | cut -c1-24)"
   # 同じ文でも、終わってから 10 分たった頼みは「新しい頼み」として扱う（「今の時刻は？」のような頼みのため）
-  st="$(get_state "$TDIR/$JOB")"
-  if [ -d "$TDIR/$JOB" ] && [ "$st" != queued ] && [ "$st" != running ] \
-     && [ -n "$(find "$TDIR/$JOB/state" -mmin +10 2>/dev/null)" ]; then
-    rm -rf "$TDIR/$JOB"
-  fi
+  drop_old_job "$TDIR/$JOB"
 fi
 JD="$TDIR/$JOB"
 
@@ -284,6 +319,14 @@ fi
 # 受付: mkdir は同時に呼ばれても 1 回しか成功しない。成功した 1 回だけが「順番待ち」を置く
 if mkdir "$JD" 2>/dev/null; then
   if ! serve_alive; then rmdir "$JD"; err "$not_running_msg"; fi
+  waiting=0
+  for f in "$JOBS"/*/*/state; do
+    [ -f "$f" ] || continue
+    case "$(< "$f")" in queued|running) waiting=$((waiting + 1)) ;; esac
+  done
+  if [ "$waiting" -ge "$MAX_QUEUED" ]; then
+    rmdir "$JD"; err "順番待ちが多すぎます（動いている頼みと順番待ちが合わせて $waiting 件。上限 $MAX_QUEUED 件）。いまの頼みが終わってから、もう一度頼んでください"
+  fi
   mv "$REQ_FILE" "$JD/req"
   set_state "$JD" "queued"
 else

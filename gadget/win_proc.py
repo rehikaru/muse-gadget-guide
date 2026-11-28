@@ -12,7 +12,6 @@ from __future__ import annotations
 import ctypes
 import os
 import shutil
-import socket
 import subprocess
 import time
 from ctypes import wintypes
@@ -166,7 +165,8 @@ class _MemoryStatus(ctypes.Structure):
 
 
 def device_health() -> dict:
-    health: dict = {"platform": "windows", "hostname": socket.gethostname()}
+    # No PC name here: commands.py adds it only when the owner opted in (config.json show_pc_name).
+    health: dict = {"platform": "windows"}
     try:
         health["uptime_s"] = int(_k32.GetTickCount64() // 1000)
     except OSError:

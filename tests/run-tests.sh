@@ -52,6 +52,9 @@ has "設定ファイルを読ませない（--setting-sources）" "$a" "--settin
 has "許可は dontAsk" "$a" "--permission-mode dontAsk"
 has "作業フォルダ work で動く" "$a" "cwd=work"
 has "date は引数なしだけ許す" "$a" "Bash(date)"; not "date に引数を許さない（date -f でファイルが読めるため）" "$a" "Bash(date *)"
+for d in 'Edit(./CLAUDE.md)' 'Edit(./CLAUDE.local.md)' 'Edit(./.mcp.json)' 'Edit(./.claude/**)' 'Read(~/.musegadget/**)' 'Read(~/frontdesk/**)'; do
+  has "断る道具に $d" "$a" "$d"
+done
 
 echo "== 時間がかかる頼み"
 o="$(echo "slow job" | FRONT_WAIT_SECS=1 "${F[@]}" main --quick --id t4)"
@@ -72,6 +75,35 @@ has "スレッド名に ../ は断る" "$(echo x | "${F[@]}" '../a' --quick)" "@
 has "知らない指定は断る" "$(echo x | "${F[@]}" main --quick --idd z)" "@@ERROR"
 has "空の頼みは断る" "$(printf '  \n' | "${F[@]}" main --quick --id t7)" "頼み文が空"
 has "先頭が - の頼みも渡せる" "$(echo "-p --help" | "${F[@]}" main --quick --id t8)" "ANSWER: -p --help"
+has "大文字のスレッド名は断る" "$(echo x | "${F[@]}" Main --quick)" "@@ERROR"
+has "大文字の番号は断る" "$("${F[@]}" main --result T4)" "@@ERROR"
+for n in nul con com1 lpt9; do
+  has "Windows の予約名 $n はスレッド名にしない" "$(echo x | "${F[@]}" "$n" --quick)" "@@ERROR"
+  has "Windows の予約名 $n は ID にしない" "$(echo x | "${F[@]}" main --quick --id "$n")" "@@ERROR"
+done
+
+echo "== 順番待ちの上限"
+mkdir -p "$D/jobs/capt/c1" "$D/jobs/capt/c2"; printf 'running
+' > "$D/jobs/capt/c1/state"; printf 'running
+' > "$D/jobs/capt/c2/state"
+o="$(echo "上限の頼み" | FRONT_MAX_QUEUED=2 "${F[@]}" main --quick --id cap1)"
+has "上限を超える頼みは @@ERROR" "$o" "@@ERROR"; has "上限の理由を言う" "$o" "順番待ち"
+[ ! -d "$D/jobs/main/cap1" ] && ok "上限で断った頼みはジョブを残さない" || ng "上限で断った頼みはジョブを残さない" "$(ls "$D/jobs/main")"
+has "上限の内なら受け付ける" "$(echo "上限の頼み" | FRONT_MAX_QUEUED=3 "${F[@]}" main --quick --id cap1)" "ANSWER: 上限の頼み"
+rm -rf "$D/jobs/capt"
+
+echo "== 同じ文の古い頼み"
+n1="$(starts)"; echo "古い頼み" | "${F[@]}" main --quick >/dev/null
+hj="$(grep -l "古い頼み" "$D"/jobs/main/h*/req | head -1)"; hj="${hj%/req}"
+touch -d "20 minutes ago" "$hj/state"
+has "10 分たった同じ文は、もう一度動かす" "$(echo "古い頼み" | "${F[@]}" main --quick)" "ANSWER: 古い頼み"
+[ "$(starts)" = "$((n1 + 2))" ] && ok "古い同じ文は 2 回目も動く" || ng "古い同じ文は 2 回目も動く" "starts=$(starts)"
+mkdir -p "$T/dj/fresh" "$T/dj/old"; printf 'queued
+' > "$T/dj/fresh/state"; printf 'done
+' > "$T/dj/old/state"; touch -d "20 minutes ago" "$T/dj/old/state"
+( eval "$(sed -n '/^get_state()/p; /^old_done()/,/^}/p; /^drop_old_job()/,/^}/p' "$D/front.sh")"; drop_old_job "$T/dj/fresh"; drop_old_job "$T/dj/old" ) 2>/dev/null
+[ -f "$T/dj/fresh/state" ] && ok "古い頼みを消すとき、同時に来た新しい頼みは消さない" || ng "古い頼みを消すとき、同時に来た新しい頼みは消さない" "$(ls -a "$T/dj")"
+[ "$(ls -A "$T/dj")" = "fresh" ] && ok "古い頼みは消え、一時の名前も残らない" || ng "古い頼みは消え、一時の名前も残らない" "$(ls -A "$T/dj")"
 
 echo "== 同時に来た、同じ ID・違う頼み"
 ( echo "先の頼み" | "${F[@]}" main --quick --id race1 > "$T/r1" & echo "後の頼み" | "${F[@]}" main --quick --id race1 > "$T/r2" & wait )

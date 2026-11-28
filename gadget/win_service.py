@@ -25,7 +25,7 @@ _bootstrap.setup()
 from musegadget import __version__, config, error_report  # noqa: E402
 from musegadget.service import MAX_LOCAL_REQUEST, Service, _discard_line  # noqa: E402
 
-from gadget.commands import Commands  # noqa: E402
+from gadget.commands import Commands, show_pc_name  # noqa: E402
 
 log = logging.getLogger("musegadget")
 
@@ -33,6 +33,12 @@ MODEL_ID = "home-pc-gadget"
 MODEL_NAME = "Windows PC gadget"
 LOCAL_FILE = "local.json"
 LOCK_FILE = "run.lock"
+
+
+def display_name() -> str:
+    """The name Muse shows for this PC: the PC's own name only if the owner opted in
+    (config.json "show_pc_name": true); otherwise a neutral one."""
+    return socket.gethostname() if show_pc_name() else "Windows PC"
 
 
 def default_guide() -> str:
@@ -126,7 +132,7 @@ class SingleInstance:
 def run_service(identity, sdk_token: str | None) -> None:
     async def main() -> None:
         service = WinService(identity=identity, executor=Commands(), sdk_token=sdk_token,
-                             display_name=socket.gethostname())
+                             display_name=display_name())
         server = await service.serve_local()
         try:
             await service.run()

@@ -75,13 +75,14 @@ def test_only_certificates_trusted_for_tls_servers_count(monkeypatch):
     monkeypatch.setattr(ssl, "enum_certificates", lambda store: [(der, "x509_asn", code_signing_only)])
     assert win_tls._store_certificates() is None
     monkeypatch.setattr(ssl, "enum_certificates", lambda store: [(der, "x509_asn", {ssl.Purpose.SERVER_AUTH.oid})])
-    assert win_tls._store_certificates() == [der, der]
+    assert win_tls._store_certificates() == [der]        # the ROOT store only
 
 
 def test_context_keeps_pythons_defaults():
     context = tls.client_context()
     default = ssl.create_default_context()
-    assert context.options == default.options and context.verify_flags == default.verify_flags
+    assert context.options == default.options
+    assert context.verify_flags == default.verify_flags & ~ssl.VERIFY_X509_PARTIAL_CHAIN
     assert context.minimum_version == default.minimum_version
 
 

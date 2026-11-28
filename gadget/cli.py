@@ -47,7 +47,9 @@ def _logging(to_file: bool) -> None:
 
 
 def cmd_run(args) -> int:
-    from gadget.win_service import run_service
+    if args.state_dir:                    # register-task.ps1 -StateDir: the task's own state folder
+        os.environ["MUSEGADGET_STATE_DIR"] = args.state_dir
+    from gadget import win_service
 
     _logging(to_file=True)
     try:
@@ -55,7 +57,7 @@ def cmd_run(args) -> int:
     except ValueError as exc:
         logging.getLogger("musegadget").error("%s", exc)
         return 1
-    run_service(identity.load_or_create(), token)
+    win_service.run_service(identity.load_or_create(), token)
     return 0
 
 
@@ -64,6 +66,15 @@ def _local() -> dict | None:
     if not data or not isinstance(data.get("port"), int) or not isinstance(data.get("token"), str):
         return None
     return data
+
+
+def _service_running() -> bool:
+    """local.json is there and its pid really runs (a crash can leave local.json behind)."""
+    from gadget import platform_parts
+
+    local = _local()
+    pid = local.get("pid") if local else None
+    return isinstance(pid, int) and not isinstance(pid, bool) and platform_parts.is_running(pid)
 
 
 def send_request(request: dict, timeout: float) -> dict:
@@ -129,7 +140,7 @@ def cmd_info(args) -> int:
     print(f"node id:          {ident.node_id}")
     print(f"SDK トークン:     {token_state}")
     print(f"組み合わせ:       {'済み' if pairing else 'まだ'}")
-    print(f"常駐:             {'動いている' if _local() else '動いていない'}")
+    print(f"常駐:             {'動いている' if _service_running() else '動いていない'}")
     return 0
 
 
@@ -189,7 +200,8 @@ def cmd_doctor(args) -> int:
     pairing = config.load_json(config.PAIRING_FILE)
     problem = config.pairing_problem(pairing) if pairing else "まだ組み合わせていません（pair）"
     report("注意" if problem else "OK", problem or "組み合わせ済み")
-    report("OK" if _local() else "注意", "常駐（run）: " + ("動いている" if _local() else "動いていない"))
+    running = _service_running()
+    report("OK" if running else "注意", "常駐（run）: " + ("動いている" if running else "動いていない"))
 
     s = Settings()
     report("OK" if s.bash.is_file() else "NG", f"bash: {s.bash}（{s.bash_from}）")
@@ -227,7 +239,9 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="musegadget-win", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="cmd", required=True)
-    sub.add_parser("run").set_defaults(func=cmd_run)
+    p = sub.add_parser("run")
+    p.add_argument("--state-dir", help="状態のフォルダー（既定: %%USERPROFILE%%\\.musegadget）")
+    p.set_defaults(func=cmd_run)
     p = sub.add_parser("send")
     p.add_argument("--session-id")
     p.add_argument("--image")

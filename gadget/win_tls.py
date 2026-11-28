@@ -2,10 +2,20 @@
 
 Upstream (vendor/musegadget/tls.py) refuses to connect while the system trust
 store can't be read or still trusts a compromised root, and warns for retired
-ones. On Windows, Python's ``ssl.create_default_context()`` trusts the
-certificates of the Windows ``ROOT`` and ``CA`` stores that are trusted for
-TLS server authentication (``SSLContext.load_default_certs``), so this reads
-exactly those and applies upstream's own rules to them, unchanged:
+ones. This module re-implements that rule from upstream's tls.py for Windows
+(upstream's own code reads OpenSSL's CA file and directory, which Windows
+Python doesn't have); it calls upstream's ``tls.distrusted_name`` and its
+lists unchanged.
+
+Only the Windows ``ROOT`` store, certificates trusted for TLS server
+authentication, becomes trust anchors. Python's own
+``SSLContext.load_default_certs`` also loads the ``CA`` store (intermediate
+certificates), and Python 3.13+ sets ``VERIFY_X509_PARTIAL_CHAIN``: together
+they would let an intermediate act as a trust anchor, so a chain could end at
+an intermediate issued by a distrusted root and upstream's exclusion would not
+hold. So the ``CA`` store is not loaded and ``VERIFY_X509_PARTIAL_CHAIN`` is
+cleared; every chain must end at a ``ROOT`` certificate. Upstream's rules,
+applied to the ``ROOT`` store:
 
 * the store can't be read          -> refuse to connect (as upstream)
 * a compromised root is trusted    -> refuse to connect (as upstream); the owner
@@ -15,7 +25,8 @@ exactly those and applies upstream's own rules to them, unchanged:
 
 The connections' context is ``ssl.create_default_context(cadata=...)``, so it
 keeps Python's defaults (hostname check, CERT_REQUIRED, OP_NO_COMPRESSION,
-verify flags) exactly as upstream's ``create_default_context()``.
+VERIFY_X509_STRICT) as upstream's ``create_default_context()``, except that
+``VERIFY_X509_PARTIAL_CHAIN`` is cleared (above).
 """
 
 from __future__ import annotations
@@ -26,7 +37,7 @@ import threading
 
 log = logging.getLogger(__name__)
 
-STORES = ("ROOT", "CA")
+STORES = ("ROOT",)           # never "CA": intermediates must not be trust anchors
 _lock = threading.Lock()
 _context: ssl.SSLContext | None = None
 _excluded: list[str] = []
@@ -91,6 +102,7 @@ def _build() -> ssl.SSLContext | None:
         if not usable:
             return None
         context = ssl.create_default_context(cadata=b"".join(usable))
+        context.verify_flags &= ~getattr(ssl, "VERIFY_X509_PARTIAL_CHAIN", 0)
         _excluded = sorted(excluded)
         _context = context
         return context

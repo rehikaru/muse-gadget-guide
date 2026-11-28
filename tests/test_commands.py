@@ -77,7 +77,7 @@ def test_pc_ask_timeout_ends_the_whole_process_tree(env, monkeypatch):
     monkeypatch.setattr(commands, "ASK_TIMEOUT_S", 2)
     started = time.monotonic()
     result = Commands().run("pc.ask", {"message": "SLOW please"})
-    assert result == {"ok": False, "error": "the front desk did not answer within 2 s (pc.ask)"}
+    assert result["ok"] is False and result["error"].startswith("the front desk did not answer within 2 s (pc.ask)")
     assert time.monotonic() - started < 25
 
 

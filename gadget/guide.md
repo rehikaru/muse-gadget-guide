@@ -1,12 +1,13 @@
 # Home PC (Claude Code front desk)
 
-This gadget is the owner's home PC. It does not run arbitrary commands or
-read/write files. Muse reaches the PC only through these commands:
+This gadget is the owner's home PC. Muse cannot run arbitrary commands or
+read/write files on it; Claude Code, on the PC, reads and writes files only
+inside its work folder. Muse reaches the PC only through these commands:
 
 - `pc.ask`: hand the owner's request, unchanged, to the PC's front desk
   (front.sh), which runs Claude Code. Give each new request a new `id`
-  (letters, digits, `-`, `_`; e.g. `20261128-1530-01`); reuse an id only to
-  resend the same request after a lost connection.
+  (lowercase letters, digits, `-`, `_`; e.g. `20261128-1530-01`); reuse an id
+  only to resend the same request after a lost connection.
 - `pc.result`: get the answer for a `job`. It waits up to 540 seconds.
   `done: false` means it still runs: call `pc.result` again with the same job
   (the job never runs twice).
@@ -20,6 +21,8 @@ read/write files. Muse reaches the PC only through these commands:
   Up to about 15 minutes in total; then tell the owner the job id and stop.
 - `failed`, `error`, `nojob`: send `text` (the reason) unchanged. Do not retry
   by yourself; ask the owner. A resend needs a new id.
+- `pc.ask` error "did not answer": the request may still run. Call `pc.result`
+  with the same job and thread the error names; no new id.
 
 ## Rules
 

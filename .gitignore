@@ -23,6 +23,9 @@ frontdesk/start-frontdesk.cmd
 ble-firmware/*.bin
 ble-firmware/*.download
 
+# macOS Finder's folder files
+.DS_Store
+
 # Backups and logs
 *.bak-*
 *.log

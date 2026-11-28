@@ -16,7 +16,7 @@ PC を Muse の「ガジェット」（Muse につながる機械）にします
 | PC | 手順書 | 状況 |
 |---|---|---|
 | Windows 11 | [docs/windows.md](docs/windows.md) | できています |
-| Mac | （まだありません） | あとで足す予定です |
+| Mac（macOS 13 以降。Apple シリコンだけ。Intel は対象外） | [docs/macos.md](docs/macos.md) | 作りました。本物の Mac ではまだ動かしていません（手順書の 10 章） |
 
 初めての人は、手順書を上から順に進めます。各手順の最後の「確かめ」が通ってから、次へ進みます。
 
@@ -26,13 +26,16 @@ PC を Muse の「ガジェット」（Muse につながる機械）にします
 |---|---|
 | `README.md` | この説明 |
 | `docs/windows.md` | Windows の手順書 |
+| `docs/macos.md` | Mac の手順書 |
 | `frontdesk/front.sh` | 受付スクリプト（PC の `~/frontdesk/` に置く 1 ファイル）。元の手順書（SSH 版）の物と同じ |
-| `gadget/` | ガジェットの本体（Python）。どの PC でも同じ部分（`commands.py`・`settings.py`・`cli.py`）と、Windows の部分（`win_*.py`）に分けてある |
+| `gadget/` | ガジェットの本体（Python）。どの PC でも同じ部分（`commands.py`・`settings.py`・`cli.py`）と、Windows の部分（`win_*.py`）と、Mac の部分（`mac_*.py`）に分けてある |
 | `gadget/guide.md` | Muse に見せるガジェットの使い方（Muse 向けなので英語） |
 | `vendor/musegadget/` | Muse の公式の Gadget SDK（Linux 版）の Python 部品。1 文字も変えていない写し。版は `vendor/README.md` |
-| `deploy/windows/` | Windows で入れる・置く・登録する・消すための台本と、部品の版を決めたファイル（`requirements*.lock`） |
-| `ble-firmware/` | USB の Bluetooth 用のファームウェアの置き場所（中身は同梱しない。`get-firmware.ps1` が公式から取る） |
+| `deploy/windows/` | Windows で入れる・置く・登録する・消すための台本と、部品の版を決めたファイル（`requirements*.lock`。Mac も同じ物を使う） |
+| `deploy/macos/` | Mac で入れる・置く・登録する・消すための台本と、front.sh 用の `timeout`・`sha256sum` の代わり（`bin/`） |
+| `ble-firmware/` | USB の Bluetooth 用のファームウェアの置き場所（中身は同梱しない。Windows は `get-firmware.ps1`、Mac は `get-firmware.sh` が公式から取る） |
 | `musegadget-win.cmd` | ガジェットの命令（`doctor`・`info`・`ble-check`・`pair` など） |
+| `musegadget-mac.sh` | Mac のガジェットの命令（同じ命令。`bash musegadget-mac.sh doctor` のように使う） |
 | `tests/` | 自動の試験。Python の試験（`pytest`）と、front.sh の試験（`run-tests.sh`・`stub/claude`） |
 | `LICENSE`・`NOTICE`・`frontdesk/LICENSE-MIT` | 使用許諾と、上流から何を使い、何を変えたか |
 | `.gitignore`・`.gitattributes` | トークンや頼みの記録を上げない決まり・改行の決まり |
@@ -55,11 +58,10 @@ uv pip install --python .venv\Scripts\python.exe pytest
 
 本物の Muse・Bluetooth・Claude Code は使いません。結果と、本物で確かめたことは、手順書の 10 章にあります。
 
-## Mac の版を足す人へ
+## OS ごとの部分（作る人向け）
 
-- OS に依る所は、`gadget/platform_parts.py`（命令の実行・PC の状態）と、`gadget/_bootstrap.py`（上流の差し替え）で分けています。`mac_*.py` を足し、そこに分かれ道を足します
-- Muse とのつながり（`win_service.py`）と組み合わせ（`win_ble.py`）は Windows 用です。Mac では、上流の Linux 版の作りや、Mac の Bluetooth に合わせた物を用意します
-- 手順書は `docs/macos.md` として足し、上の表を書き換えます
+- OS に依る所は、`gadget/platform_parts.py`（命令の実行・PC の状態）で OS ごとに分けています。上流の差し替えは、Windows は `gadget/_bootstrap.py`、Mac は `gadget/mac_patch.py` です
+- Mac の常駐（`mac_service.py`）は上流の Service をそのまま使い、組み合わせ（`mac_ble.py`）は `win_ble.py` の Bumble の部分をそのまま使います（くわしくは `NOTICE`）
 
 ## 使用許諾
 

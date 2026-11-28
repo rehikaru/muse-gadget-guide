@@ -1,6 +1,6 @@
 # ble-firmware（USB の Bluetooth 用のファームウェアの置き場所）
 
-- ここには、ファームウェアを**同梱していません**。`deploy\windows\get-firmware.ps1` が、Linux カーネルの公式の linux-firmware から取って置きます（手順書 docs/windows.md の 3-6）。
+- ここには、ファームウェアを**同梱していません**。Windows は `deploy\windows\get-firmware.ps1`（手順書 docs/windows.md の 3-6）、Mac は `deploy/macos/get-firmware.sh`（手順書 docs/macos.md の 3-7）が、Linux カーネルの公式の linux-firmware から取って置きます。
 - 取る物（Realtek 8761B 系。TP-Link UB500 など）:
   - https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/rtl_bt/rtl8761bu_fw.bin
   - https://git.kernel.org/pub/scm/linux/kernel/git/firmware/linux-firmware.git/plain/rtl_bt/rtl8761bu_config.bin
