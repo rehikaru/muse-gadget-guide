@@ -28,7 +28,6 @@
 - Muse アプリを入れたスマホと Muse のアカウント
 - Claude の有料プラン（Claude Code の利用に必要）
 - USB の Bluetooth アダプター 1 台（動作確認済み: TP-Link UB500。スマホとの初回接続にのみ使用）
-- 所要時間: 2〜3 時間（うち半分は USB の Bluetooth の準備）
 
 ## 手順
 
