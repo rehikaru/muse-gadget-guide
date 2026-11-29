@@ -1,87 +1,86 @@
-# スマホの Muse から、家の PC の Claude Code に仕事を頼む
+# Muse ガジェット連携による Claude Code 遠隔実行 手順書
 
-スマホの Muse に話しかけるだけで、家の PC の Claude Code が作業し、答えがチャットに返ってきます。
-このリポジトリには、そのための手順書（Windows・Mac）と、動かすためのコードが入っています。
+スマホの Muse アプリから自宅 PC の Claude Code へ作業を依頼し、結果をチャットで受け取る仕組みの手順書とコード一式（Windows・macOS）。
 
-> **非公式の物です。** 個人が作りました。Meta（Muse）・Anthropic（Claude）ほか、名前が出る会社とは関係ありません。
-> 自分のための、お金をとらない使い方が前提です。使う前に Muse の Gadget SDK の規約（https://gadgets.muse.ai/sdk-terms ）を読んでください。
+> **非公式の配布物。** 個人による作成。Meta（Muse）・Anthropic（Claude）ほか記載の各社とは無関係で、各社の作成物・承認物ではない。
+> 個人・非営利での利用が前提。利用前に Muse Gadget SDK の規約（https://gadgets.muse.ai/sdk-terms ）の確認が必要。
 
-## なぜ作ったか
+## 背景・目的
 
-Muse は話しやすい AI ですが、家の PC の中のファイルを読んだり、作業したりはできません。
-Claude Code は PC の中で作業できますが、PC の前にいないと頼めません。
+- Muse 単体では、自宅 PC 内のファイル参照・作業が不可
+- Claude Code は PC 内で作業可能だが、PC の前でのみ依頼可能
+- 外出先のスマホからの作業依頼を、安全な形で実現することが目的
 
-外出中でも、スマホから「PC のあのファイルをまとめて」と頼みたい。
-そのために、Muse と Claude Code を、安全な形でつなぎました。
+## 機能
 
-## 何ができるか
+- **作業依頼**: チャットの依頼文を原文のまま Claude Code へ受け渡し
+- **長時間の作業への対応**: 即時に終わらない作業は受付番号を返却し、後から結果を取得
+- **状態の確認**: 作業の稼働状況、PC のメモリ・ディスク空き容量の取得
 
-- **チャットで頼むと、PC が作業する**: 頼みは原文のまま Claude Code に届きます
-- **長い作業も待てる**: すぐ終わらない作業は番号が返り、あとで答えを受け取れます
-- **PC の様子を見られる**: 作業が動いているか、PC のメモリやディスクの空きを聞けます
+## 制限事項
 
-**できないこと**
-- Muse が PC で好きな命令を打つことはできません。使える命令は、決めた 4 つだけです（頼む・答えを取る・様子を見る・PC の状態）
-- Claude Code が読み書きできるのは、作業用のフォルダ 1 つだけです
-- Mac 版は、本物の Mac ではまだ動かしていません。Intel の Mac は対象外です
+- Muse から実行可能な操作は 4 種類のみ（依頼・結果取得・稼働確認・PC 状態取得）。任意のコマンドの実行は不可
+- Claude Code の読み書きは作業用フォルダ 1 つに限定
+- macOS 版は実機での動作未確認。Intel 搭載の Mac は対象外
 
-## どうやって動くか
+## 仕組み
 
 ```
-あなた ⇄ Muse（スマホのアプリ）
-            │  インターネット経由（Muse の公式のしくみ）
+利用者 ⇄ Muse（スマホのアプリ）
+            │  インターネット経由（Muse 公式の仕組み）
             ▼
-        PC のガジェット（常に動いている小さなプログラム）
-            │  頼みを原文のまま渡す
+        PC のガジェット（常駐プログラム）
+            │  依頼文を原文のまま受け渡し
             ▼
-        受付（front.sh）→ 係 → Claude Code が作業
-            │  答えをファイルに残す
+        受付（front.sh）→ 係 → Claude Code による作業
+            │  結果をファイルに保存
             ▼
-        ガジェットが答えを取り、Muse があなたに届ける
+        ガジェットが結果を取得し、Muse 経由で利用者へ返信
 ```
 
-PC は「ガジェット」（Muse につながる機械）として登録します。
-登録のとき 1 回だけ、USB の Bluetooth でスマホと組み合わせます。そのあとはインターネットでつながります。
+- PC を Muse の「ガジェット」（Muse に接続する機器）として登録
+- 登録時のみ USB の Bluetooth でスマホと接続。以降はインターネット経由で通信
 
-## 今すぐ始めるには
+## 導入手順（概要）
 
-**要る物**（時間は 2〜3 時間。半分は USB の Bluetooth の準備です）
-- 電源を入れっぱなしにできる PC（Windows 11、または macOS 13 以降の Apple シリコンの Mac）
-- Muse アプリが入ったスマホと、Muse のアカウント
-- Claude の有料プラン（Claude Code を使うため）
-- USB の Bluetooth を 1 つ（確かめた機械: TP-Link UB500）
+**必要なもの**（所要時間: 2〜3 時間。うち半分は USB の Bluetooth の準備）
+- 常時起動できる PC（Windows 11、または macOS 13 以降の Apple シリコン搭載 Mac）
+- Muse アプリを入れたスマホと Muse のアカウント
+- Claude の有料プラン（Claude Code の利用に必要）
+- USB の Bluetooth アダプター 1 台（動作確認済み: TP-Link UB500）
 
 **手順**
-1. 自分の PC の手順書を開く: Windows は [docs/windows.md](docs/windows.md)、Mac は [docs/macos.md](docs/macos.md)
-2. 手順書の「3-1」から順に進める。各手順の最後の「確かめ」が通ってから、次へ進む
-3. 最後の「往復テスト」で、Muse に「PC の pc.ask で、PC の今の時刻を date コマンドで調べて一言で答えて」と頼む
-   - 確かめ: チャットに PC の時刻が返ってくれば完成
+1. OS に合った手順書の参照: Windows は [docs/windows.md](docs/windows.md)、Mac は [docs/macos.md](docs/macos.md)
+2. 手順書の「3-1」から順に実施。各手順末尾の「確かめ」の通過後に次の手順へ
+3. 最終手順の往復テストとして、Muse へ「PC の pc.ask で、PC の今の時刻を date コマンドで調べて一言で答えて」と依頼
+   - 完了条件: PC の時刻がチャットに返信されること
 
-## 大事な注意
+## 注意事項
 
-- **SDK トークン（`mgst_` で始まる）と Claude Code のトークン（`sk-ant-` で始まる）は、パスワードと同じです。** チャットに貼らない・GitHub に上げない。このリポジトリには入っていません
-- Muse の SDK トークンは、自分で gadgets.muse.ai で作ります。人のトークンを借りたり、買ったり、配ったりしません
-- 組み合わせは、家の信用できるネットで行います
-- USB の Bluetooth のドライバーを入れ替える手順があります。**違う機械を選ぶと、その機械が使えなくなります。** 手順書の番号の確かめを飛ばさないでください（戻し方も書いてあります）
+- **SDK トークン（`mgst_` で始まる文字列）と Claude Code のトークン（`sk-ant-` で始まる文字列）はパスワードと同等。** チャットへの貼り付け・GitHub への登録は禁止。本リポジトリには非収録
+- Muse の SDK トークンは gadgets.muse.ai で各自が発行。他人のトークンの借用・購入・配布は禁止
+- スマホとの接続作業は、自宅などの信頼できるネットワークで実施
+- USB の Bluetooth のドライバーの入れ替え手順あり。**別の機器を選択すると、その機器が使用不可になる。** 手順書の機器番号の確認は省略不可（元に戻す手順も記載）
 
-## くわしく
+## 詳細
 
-### このリポジトリの中身
 
-| ファイル・フォルダ | 中身 |
+### リポジトリの構成
+
+| ファイル・フォルダ | 内容 |
 |---|---|
 | `docs/windows.md`・`docs/macos.md` | 手順書（Windows・Mac） |
-| `frontdesk/front.sh` | 受付（PC の `~/frontdesk/` に置く 1 ファイル） |
-| `gadget/` | ガジェットの本体（Python）。共通の部分・Windows の部分（`win_*.py`）・Mac の部分（`mac_*.py`） |
-| `gadget/guide.md` | Muse に見せるガジェットの使い方（Muse 向けなので英語） |
-| `vendor/musegadget/` | Muse の公式の Gadget SDK の Python 部品。1 文字も変えていない写し（版は `vendor/README.md`） |
-| `deploy/windows/`・`deploy/macos/` | 入れる・置く・登録する・消すための台本と、部品の版を決めたファイル |
-| `ble-firmware/` | USB の Bluetooth のファームウェアの置き場所（中身は同梱しない。台本が公式から取る） |
-| `musegadget-win.cmd`・`musegadget-mac.sh` | ガジェットの命令（`doctor`・`info`・`pair` など） |
-| `tests/` | 自動の試験（`pytest` と、front.sh の `run-tests.sh`） |
-| `LICENSE`・`NOTICE`・`frontdesk/LICENSE-MIT` | 使用許諾と、上流から何を使い、何を変えたか |
+| `frontdesk/front.sh` | 受付スクリプト（PC の `~/frontdesk/` に配置） |
+| `gadget/` | ガジェット本体（Python）。共通部分・Windows 用（`win_*.py`）・Mac 用（`mac_*.py`） |
+| `gadget/guide.md` | Muse 向けのガジェット利用説明（英語） |
+| `vendor/musegadget/` | Muse 公式 Gadget SDK の Python 部品（無改変の複製。版は `vendor/README.md`） |
+| `deploy/windows/`・`deploy/macos/` | 導入・配置・登録・削除用のスクリプトと、部品の版の固定ファイル |
+| `ble-firmware/` | USB の Bluetooth 用ファームウェアの配置先（非同梱。スクリプトで公式から取得） |
+| `musegadget-win.cmd`・`musegadget-mac.sh` | ガジェットの操作コマンド（`doctor`・`info`・`pair` など） |
+| `tests/` | 自動試験（`pytest`、front.sh 用の `run-tests.sh`） |
+| `LICENSE`・`NOTICE`・`frontdesk/LICENSE-MIT` | 使用許諾、上流からの利用部分と変更点 |
 
-### 試験の動かし方（作る人向け）
+### 試験の実行方法（開発者向け）
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File deploy\windows\setup.ps1 -Ble
@@ -90,16 +89,16 @@ uv pip install --python .venv\Scripts\python.exe pytest
 & "C:\Program Files\Git\bin\bash.exe" tests/run-tests.sh
 ```
 
-本物の Muse・Bluetooth・Claude Code は使いません。結果と、本物で確かめたことは、各手順書の 10 章にあります。
+本物の Muse・Bluetooth・Claude Code は不使用。試験結果と実機での確認内容は各手順書の 10 章に記載。
 
-### OS ごとの部分（作る人向け）
+### OS ごとの実装（開発者向け）
 
-- OS に依る所は `gadget/platform_parts.py` で分けています。上流の差し替えは、Windows は `gadget/_bootstrap.py`、Mac は `gadget/mac_patch.py` です
-- Mac の常駐（`mac_service.py`）は上流の Service をそのまま使い、組み合わせ（`mac_ble.py`）は `win_ble.py` の Bumble の部分を使います（くわしくは `NOTICE`）
+- OS 依存部分は `gadget/platform_parts.py` で分離。上流の差し替えは、Windows は `gadget/_bootstrap.py`、Mac は `gadget/mac_patch.py`
+- Mac の常駐（`mac_service.py`）は上流の Service を流用、接続処理（`mac_ble.py`）は `win_ble.py` の Bumble 部分を流用（詳細は `NOTICE`）
 
 ### 使用許諾
 
 - このリポジトリ: Apache License 2.0（`LICENSE`）
-- `vendor/musegadget/`: Muse Gadget SDK、Copyright (c) Meta Platforms, Inc. and affiliates、Apache License 2.0（`vendor/LICENSE`）。変えた所・差し替えた所は `NOTICE` と、変えたファイルの先頭に書いています
-- `frontdesk/front.sh` とその試験: MIT License（`frontdesk/LICENSE-MIT`）
-- 入れる部品（PyPI）・ファームウェア（linux-firmware）は、それぞれの使用許諾に従います
+- `vendor/musegadget/`: Muse Gadget SDK、Copyright (c) Meta Platforms, Inc. and affiliates、Apache License 2.0（`vendor/LICENSE`）。変更・差し替え箇所は `NOTICE` と各ファイルの先頭に記載
+- `frontdesk/front.sh` と試験: MIT License（`frontdesk/LICENSE-MIT`）
+- 導入する部品（PyPI）・ファームウェア（linux-firmware）は各使用許諾に準拠
