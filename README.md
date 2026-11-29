@@ -1,5 +1,7 @@
 # Muse と Claude Code の連携手順（ガジェット版）
 
+[English](README.en.md)
+
 ## 概要
 
 スマホの Muse アプリと自宅 PC の Claude Code を連携させる手順書。PC を Muse の「ガジェット」（Muse に接続する機器）として登録し、Muse のチャットから Claude Code へ作業を依頼、結果をチャットで受け取る構成。Windows 11 と macOS（Apple シリコン）に対応。
@@ -31,6 +33,19 @@
 
 ## 手順
 
+### AI による導入（推奨）
+
+PC の Claude Code に次の文を渡すと、Claude Code が [AGENTS.md](AGENTS.md)（AI 向けの導入指示書）に従って導入を進める。人の作業は、スマホの操作・トークンの発行と入力・許可の画面の承認などに限定（一覧は AGENTS.md の「人の作業」）。
+
+```
+https://github.com/rehikaru/muse-gadget-guide を ~/muse-gadget に取得し、その AGENTS.md に従って、この PC を Muse のガジェットにして。人の作業が要る所は 1 つずつ指示して。
+```
+
+- 事前に必要なもの: Claude Code の導入とログイン（手順 1）
+- トークンは、AI に渡さず、AI が示すコマンドを自分のターミナルで実行して入力
+
+### 手順の一覧（人が進める場合も同じ）
+
 | 順 | 作業 | Windows の章 | Mac の章 |
 |---|---|---|---|
 | 1 | Claude Code の導入（Windows は Git for Windows も） | 3-2 | 3-2 |
@@ -51,7 +66,10 @@
 
 - Muse から実行可能な操作は 4 種類のみ（依頼・結果取得・稼働確認・PC 状態取得）。任意のコマンドの実行は不可
 - Claude Code の読み書きは作業用フォルダ 1 つに限定
+- 動作確認の範囲: Windows 版は、本リポジトリの前の形（受付が別の物）で本物の Muse との接続と往復を確認。本リポジトリの形のままでの、本物の Muse・USB の Bluetooth を使った通しの確認は未実施（各手順書の 10 章）
 - macOS 版は実機での動作未確認。Intel 搭載の Mac は対象外
+- データの流れ: 依頼文と結果は Muse（Meta のサービス）を経由し、依頼文は PC 上の Claude Code から Anthropic のサービスへ送信。自分以外の人に使わせる場合は、使う前にこの流れの説明が必要（Gadget SDK の規約 §3）
+- Gadget SDK のトークンはサポート対象外の提供物で、Meta の判断で停止される場合あり（同規約 §5・§6）
 - **SDK トークン（`mgst_` で始まる文字列）と Claude Code のトークン（`sk-ant-` で始まる文字列）はパスワードと同等。** チャットへの貼り付け・GitHub への登録は禁止。本リポジトリには非収録
 - Muse の SDK トークンは gadgets.muse.ai で各自が発行。他人のトークンの借用・購入・配布は禁止
 - スマホとの接続作業は、自宅などの信頼できるネットワークで実施
@@ -65,6 +83,7 @@
 | ファイル・フォルダ | 内容 |
 |---|---|
 | `docs/windows.md`・`docs/macos.md` | 手順書（Windows・Mac） |
+| `AGENTS.md`・`CLAUDE.md` | AI 向けの導入指示書（Claude Code は CLAUDE.md から読み込み） |
 | `frontdesk/front.sh` | 受付スクリプト（PC の `~/frontdesk/` に配置） |
 | `gadget/` | ガジェット本体（Python）。共通部分・Windows 用（`win_*.py`）・Mac 用（`mac_*.py`） |
 | `gadget/guide.md` | Muse 向けのガジェット利用説明（英語） |

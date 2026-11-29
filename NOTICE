@@ -77,7 +77,7 @@ Other parts
 
 frontdesk/front.sh, tests/run-tests.sh, tests/stub/claude
     The front desk script and its tests from the companion "Muse and Claude
-    Code" SSH guide (muse-bridge-guide), unchanged. MIT License,
+    Code" SSH guide (https://github.com/rehikaru/muse-bridge-guide), unchanged. MIT License,
     Copyright (c) 2026 muse-bridge-guide contributors (frontdesk/LICENSE-MIT).
 
 gadget/mac_timeout.py and deploy/macos/bin/ (stand-ins for GNU timeout and
